@@ -15,16 +15,15 @@ func planProgress(ctx context.Context, q sqler, planID string) (domain.PlanProgr
 	var progress domain.PlanProgress
 	progress.PlanID = planID
 	err := q.QueryRow(ctx, `SELECT
-		count(DISTINCT sites.id),
-		COALESCE(sum(sites.required_samples),0),
-		count(*) FILTER (WHERE samples.status='collected'),
-		count(*) FILTER (WHERE samples.status='received'),
-		count(*) FILTER (WHERE samples.status='testing'),
-		count(*) FILTER (WHERE samples.status='approved'),
-		count(*) FILTER (WHERE samples.status='rejected'),
-		count(*) FILTER (WHERE samples.status='disposed')
-		FROM sampling_sites sites LEFT JOIN samples ON samples.site_id=sites.id
-		WHERE sites.plan_id=$1`, planID).Scan(&progress.Sites, &progress.Required, &progress.Collected, &progress.Received, &progress.Testing, &progress.Approved, &progress.Rejected, &progress.Disposed)
+		(SELECT count(*) FROM sampling_sites WHERE plan_id=$1),
+		COALESCE((SELECT sum(required_samples) FROM sampling_sites WHERE plan_id=$1),0),
+		count(*) FILTER (WHERE status='collected'),
+		count(*) FILTER (WHERE status='received'),
+		count(*) FILTER (WHERE status='testing'),
+		count(*) FILTER (WHERE status='approved'),
+		count(*) FILTER (WHERE status='rejected'),
+		count(*) FILTER (WHERE status='disposed')
+		FROM samples WHERE plan_id=$1`, planID).Scan(&progress.Sites, &progress.Required, &progress.Collected, &progress.Received, &progress.Testing, &progress.Approved, &progress.Rejected, &progress.Disposed)
 	if err != nil {
 		return domain.PlanProgress{}, fmt.Errorf("plan progress: %w", err)
 	}
